@@ -1,0 +1,72 @@
+pipeline {
+    agent any
+    
+    environment {
+        DOTNET_VERSION = '8.0'
+        PROJECT_NAME = 'PRPO'
+        SOLUTION_FILE = 'PRPO.sln'
+        PROJECT_FILE = 'PRPO.csproj'
+    }
+    
+    parameters {
+        choice(
+            name: 'ENVIRONMENT',
+            choices: ['Development', 'Staging', 'Production'],
+            description: 'Select deployment environment'
+        )
+        booleanParam(
+            name: 'SKIP_TESTS',
+            defaultValue: false,
+            description: 'Skip unit tests'
+        )
+        booleanParam(
+            name: 'SKIP_BACKUP',
+            defaultValue: false,
+            description: 'Skip backup creation'
+        )
+    }
+    
+    stages {
+        stage('Checkout') {
+            steps {
+                echo 'Checking out source code...'
+                checkout scm
+            }
+        }
+        
+        stage('Deploy') {
+            steps {
+                echo "Deploying to ${params.ENVIRONMENT} environment..."
+                powershell """
+                    \$deployParams = @{
+                        Environment = '${params.ENVIRONMENT}'
+                        BuildConfiguration = 'Release'
+                    }
+                    
+                    if ('${params.SKIP_TESTS}' -eq 'true') {
+                        \$deployParams.SkipTests = \$true
+                    }
+                    
+                    if ('${params.SKIP_BACKUP}' -eq 'true') {
+                        \$deployParams.SkipBackup = \$true
+                    }
+                    
+                    .\\deploy.ps1 @deployParams
+                """
+            }
+        }
+    }
+    
+    post {
+        always {
+            echo 'Cleaning up workspace...'
+            cleanWs()
+        }
+        success {
+            echo 'Deployment completed successfully!'
+        }
+        failure {
+            echo 'Deployment failed!'
+        }
+    }
+}
