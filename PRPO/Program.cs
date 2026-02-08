@@ -110,7 +110,13 @@ app.UseMiddleware<ErrorHandlerMiddleware>();
 
 
 
-app.UseHttpsRedirection();
+var disableHttpsRedirection = app.Configuration.GetValue<bool>("DisableHttpsRedirection") ||
+    string.Equals(Environment.GetEnvironmentVariable("DISABLE_HTTPS_REDIRECTION"), "true", StringComparison.OrdinalIgnoreCase);
+
+if (!disableHttpsRedirection)
+{
+    app.UseHttpsRedirection();
+}
 app.UseStaticFiles();
 
 app.UseRouting();
